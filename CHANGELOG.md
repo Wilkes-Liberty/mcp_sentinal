@@ -6,6 +6,46 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-11-30
+
+### Changed
+- Sealed action-manifest claims now go through
+  `McpCanonicalJson`, the same recursive map-key sort used
+  for policy-bundle digests and audit-identity hashes.
+  Empty lists stay `[]`. Over-depth claims (deeper than
+  `McpCanonicalJson::MAX_DEPTH`, 512) throw
+  `InvalidArgumentException` instead of reaching
+  `json_encode`'s depth error. Non-scalar claims still
+  throw `InvalidArgumentException` with the historical
+  manifest message. Identity-path node and byte budgets
+  are unchanged and do not apply to manifests or policy
+  bundles. Seal bytes for previously valid manifests are
+  unchanged. No `updatedb`. No VERSION bump.
+- `denied_access` rows now carry `principal_source`, authorized
+  party, token id (`jti` only, never the bearer), granted scopes,
+  and required scopes when known. Claimed but unverified values
+  use `claimed_*` keys so they cannot be mistaken for a composed
+  principal. `McpEntityToolTrait::logDeniedAccess()`, the Server
+  authorization subscriber, and `McpDenyExplainer::refuse()` stamp
+  the same principal fields. Classification HTTP refuses also
+  write the content label as `classification` on the HMAC row.
+  Governed-tool `admit()` pins Paladin `iss` to
+  `$settings['mcp_sentinel.paladin.issuer']` when that pin is
+  non-empty; role-fallback and kernel fixture contexts skip the
+  pin. No `updatedb`. No VERSION bump.
+- Governed `/mcp` reads now write an audit row that carries the
+  Paladin-verified `iss|sub|actor` key and the token-derived
+  tenant from the frozen principal context, never from tool
+  arguments or request input. A missing principal or network
+  tenant refuses the read and is audited. `audit_log_reads` still
+  gates allow rows. JSON:API, GraphQL, Drush, and Context reads
+  are unchanged. No `updatedb`. No VERSION bump.
+
+### Docs
+- PROJECT_PAGE.md now names the hard `ext-intl` / `Spoofchecker`
+  (UTS #39) requirement next to the composer install line. Without it,
+  governed tool calls fail closed (`lookalike_check_unavailable`).
+
 ## [3.7.0] - 2026-11-18
 
 ### Added
