@@ -282,11 +282,6 @@ services:
       - '@mcp_sentinel.deny_explainer'
       - '@settings'
 
-  mcp_sentinel.principal_key:
-    class: Drupal\mcp_sentinel\Service\McpPrincipalKey
-    arguments:
-      - '@mcp_sentinel.principal_context_factory'
-
   mcp_sentinel.entity_field_reserved_allowlist:
     class: Drupal\mcp_sentinel\Service\McpEntityFieldReservedAllowlist
     arguments:

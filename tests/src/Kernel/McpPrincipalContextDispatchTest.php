@@ -317,9 +317,6 @@ final class McpPrincipalContextDispatchTest extends KernelTestBase {
       $seen['human_key'],
     );
     $this->assertSame(['note' => 'ok'], $seen['args']);
-    $keys = $this->container->get('mcp_sentinel.principal_key');
-    $this->assertSame($seen['principal_key'], $keys->principalKey());
-    $this->assertSame($seen['human_key'], $keys->humanKey());
 
     $tool = $this->executeProbe(
       [
@@ -1312,6 +1309,18 @@ final class McpPrincipalContextDispatchTest extends KernelTestBase {
   public function testHolderServiceIsNotPublic(): void {
     $this->expectException(ServiceNotFoundException::class);
     $this->container->get('mcp_sentinel.principal_context_holder');
+  }
+
+  /**
+   * Principal keys are not composed through a container service.
+   *
+   * Keys are composed by fromClaims(). A leftover
+   * mcp_sentinel.principal_key instance wrapper would be unused by
+   * production callers.
+   */
+  public function testPrincipalKeyServiceIsNotPublic(): void {
+    $this->expectException(ServiceNotFoundException::class);
+    $this->container->get('mcp_sentinel.principal_key');
   }
 
   /**

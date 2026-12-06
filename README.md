@@ -61,8 +61,8 @@ and a new `iss|sub|X` stop also refuses a delegated `act.sub=X`
 token. Audit and stored `principal_key` identity stay separated.
 A composed principal key longer than 770 characters is refused
 (`part_too_long`). Missing parts, Unicode whitespace-only values,
-invalid UTF-8, or a `|` also fail closed. The human key is `iss|sub`. Import
-`mcp_sentinel.principal_key` (`fromClaims()`) for rate limits,
+invalid UTF-8, or a `|` also fail closed. The human key is `iss|sub`.
+Compose both with `McpPrincipalKey::fromClaims()` for rate limits,
 budgets, and kill. Shared vectors:
 `tests/fixtures/principal-key-vectors.json`. A network or sealed-token
 HTTP call whose token omits the tenant claim fails closed. Denial
