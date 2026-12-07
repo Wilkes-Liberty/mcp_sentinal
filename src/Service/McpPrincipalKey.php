@@ -6,12 +6,14 @@ namespace Drupal\mcp_sentinel\Service;
 
 use Drupal\mcp_sentinel\Exception\McpPrincipalKeyException;
 use Drupal\mcp_sentinel\Value\McpKillSelector;
-use Drupal\mcp_sentinel\Value\McpPrincipalContext;
 
 /**
  * Shared principal-key formula for rate limits, budgets, and kill.
  *
- * Principal is iss|sub|actor. Human is iss|sub.
+ * Principal is iss|sub|actor. Human is iss|sub. Compose both with
+ * fromClaims(); McpPrincipalContext::principalKey() / humanKey()
+ * call that same method. There is no container service or instance
+ * accessor.
  *
  * Actor is namespaced by claim. A delegated token uses
  * ACT_PREFIX plus the top-level act.sub (RFC 8693 current
@@ -70,62 +72,6 @@ final class McpPrincipalKey {
    * Path of the shared vector file, relative to the module root.
    */
   public const VECTORS_FILE = 'tests/fixtures/principal-key-vectors.json';
-
-  /**
-   * Constructs the current-request accessor.
-   *
-   * @param \Drupal\mcp_sentinel\Service\McpPrincipalContextFactory $factory
-   *   Token-derived context factory.
-   */
-  public function __construct(
-    private readonly McpPrincipalContextFactory $factory,
-  ) {}
-
-  /**
-   * Shared principal key: iss|sub|actor.
-   *
-   * @param \Drupal\mcp_sentinel\Value\McpPrincipalContext|null $ctx
-   *   Frozen context, or NULL to use the current request.
-   *
-   * @throws \Drupal\mcp_sentinel\Exception\McpPrincipalKeyException
-   *   When the token cannot compose a key.
-   */
-  public function principalKey(?McpPrincipalContext $ctx = NULL): string {
-    return self::formatPrincipal($ctx ?? $this->factory->fromCurrentRequest());
-  }
-
-  /**
-   * Human principal key: iss|sub (no actor).
-   *
-   * @param \Drupal\mcp_sentinel\Value\McpPrincipalContext|null $ctx
-   *   Frozen context, or NULL to use the current request.
-   *
-   * @throws \Drupal\mcp_sentinel\Exception\McpPrincipalKeyException
-   *   When the token cannot compose a key.
-   */
-  public function humanKey(?McpPrincipalContext $ctx = NULL): string {
-    return self::formatHuman($ctx ?? $this->factory->fromCurrentRequest());
-  }
-
-  /**
-   * Formats iss|sub|actor from a frozen context.
-   *
-   * @throws \Drupal\mcp_sentinel\Exception\McpPrincipalKeyException
-   *   When the token cannot compose a key.
-   */
-  public static function formatPrincipal(McpPrincipalContext $ctx): string {
-    return self::fromClaims($ctx->keyClaims())['principalKey'];
-  }
-
-  /**
-   * Formats iss|sub from a frozen context.
-   *
-   * @throws \Drupal\mcp_sentinel\Exception\McpPrincipalKeyException
-   *   When the token cannot compose a key.
-   */
-  public static function formatHuman(McpPrincipalContext $ctx): string {
-    return self::fromClaims($ctx->keyClaims())['humanKey'];
-  }
 
   /**
    * Composes keys from JWT-shaped claims, or fails closed.

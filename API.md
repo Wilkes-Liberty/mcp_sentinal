@@ -269,8 +269,8 @@ identity stay separated.
 `|`, Unicode whitespace-only parts (including NBSP), control
 characters, invalid UTF-8, a part longer than 256 characters, or a
 composed key longer than 770 characters (`part_too_long`), also
-fails closed. Import `mcp_sentinel.principal_key::fromClaims()` from
-rate limits, budgets, and kill. Shared vectors:
+fails closed. Rate limits, budgets, and kill compose keys with
+`McpPrincipalKey::fromClaims()`. Shared vectors:
 `tests/fixtures/principal-key-vectors.json` (the Node connector will
 test a JS twin against the same file). Policy lookup and designated
 client match use the OAuth `client_id` / `azp` allowlist, not the

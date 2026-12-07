@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Shared principal-key service against the language-neutral vectors.
+ * Shared principal-key formula against the language-neutral vectors.
  *
  * @coversDefaultClass \Drupal\mcp_sentinel\Service\McpPrincipalKey
  *
@@ -395,10 +395,9 @@ final class McpPrincipalKeyTest extends UnitTestCase {
   }
 
   /**
-   * Context helpers match fromClaims for a valid constructed token.
+   * Frozen-context helpers match fromClaims() for a valid token.
    *
-   * @covers ::formatPrincipal
-   * @covers ::formatHuman
+   * @covers ::fromClaims
    */
   public function testContextHelpersMatchFromClaims(): void {
     $ctx = new McpPrincipalContext(
@@ -418,19 +417,17 @@ final class McpPrincipalKeyTest extends UnitTestCase {
       ],
     );
     $fromClaims = McpPrincipalKey::fromClaims($ctx->keyClaims());
-    $this->assertSame(
-      $fromClaims['principalKey'],
-      McpPrincipalKey::formatPrincipal($ctx),
-    );
-    $this->assertSame(
-      $fromClaims['humanKey'],
-      McpPrincipalKey::formatHuman($ctx),
-    );
+    $this->assertSame($fromClaims['principalKey'], $ctx->principalKey());
+    $this->assertSame($fromClaims['humanKey'], $ctx->humanKey());
     $this->assertSame(
       'https://idp.example/realms/agents|human-1|'
       . McpPrincipalKey::ACT_PREFIX
       . 'agent-1',
       $ctx->principalKey(),
+    );
+    $this->assertSame(
+      'https://idp.example/realms/agents|human-1',
+      $ctx->humanKey(),
     );
   }
 
