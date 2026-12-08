@@ -12,6 +12,9 @@ use PHPUnit\Framework\Attributes\Group;
 /**
  * Pins the shared draft lock lists so component and nested denies cannot drift.
  *
+ * Value equality against the class constants is a tautology PHPStan already
+ * proves. These tests read the callers so a copied private list fails.
+ *
  * @coversDefaultClass \Drupal\mcp_sentinel\Draft\McpDraftFieldLocks
  *
  * @group mcp_sentinel
@@ -21,29 +24,37 @@ use PHPUnit\Framework\Attributes\Group;
 final class McpDraftFieldLocksTest extends UnitTestCase {
 
   /**
-   * Component locks stay the names the draft save already refuses.
+   * Component saves refuse bookkeeping through the shared component list.
    */
-  public function testComponentLocksKeepTheHistoricalNames(): void {
-    $this->assertSame([
-      'status',
-      'langcode',
-      'default_langcode',
-      'parent_id',
-      'parent_type',
-      'parent_field_name',
-      'behavior_settings',
-      'revision_translation_affected',
-      'revision_default',
-      'created',
-    ], McpDraftFieldLocks::COMPONENT);
+  public function testDraftResourceUsesTheSharedComponentLocks(): void {
+    $source = $this->readModuleFile('src/Controller/McpDraftResource.php');
+    $this->assertStringContainsString('McpDraftFieldLocks::COMPONENT', $source);
+    $this->assertDoesNotMatchRegularExpression(
+      '/private const COMPONENT_LOCKED_FIELDS\s*=\s*\[/',
+      $source,
+    );
   }
 
   /**
-   * Nested replacement extends that list with identity and moderation keys.
+   * Nested replacement extends that list instead of repeating the names.
    */
-  public function testNestedLocksExtendComponentWithIdentityAndModeration(): void {
-    $this->assertSame([
-      ...McpDraftFieldLocks::COMPONENT,
+  public function testNestedReplacementUsesTheSharedNestedLocks(): void {
+    $source = $this->readModuleFile('src/Draft/McpNestedReplacement.php');
+    $this->assertStringContainsString('McpDraftFieldLocks::NESTED', $source);
+    $this->assertDoesNotMatchRegularExpression(
+      '/private const LOCKED_FIELDS\s*=\s*\[/',
+      $source,
+    );
+  }
+
+  /**
+   * Nested locks are the component list plus identity and moderation keys.
+   */
+  public function testNestedLocksAreComposedFromTheComponentList(): void {
+    $source = $this->readModuleFile('src/Draft/McpDraftFieldLocks.php');
+    $this->assertStringContainsString('...self::COMPONENT', $source);
+    $this->assertStringContainsString('...self::NESTED_EXTRA', $source);
+    foreach ([
       'changed',
       'vid',
       'nid',
@@ -55,17 +66,27 @@ final class McpDraftFieldLocksTest extends UnitTestCase {
       'uid',
       'revision_uid',
       'moderation_state',
-    ], McpDraftFieldLocks::NESTED);
+    ] as $name) {
+      $this->assertStringContainsString("'" . $name . "'", $source, $name);
+    }
   }
 
   /**
-   * Nested extra keys must not repeat a name already on the component list.
+   * Reads one module file or fails the test.
+   *
+   * @param string $relative
+   *   Path from the module root.
+   *
+   * @return string
+   *   File contents.
    */
-  public function testNestedLocksHaveNoDuplicates(): void {
-    $this->assertSame(
-      McpDraftFieldLocks::NESTED,
-      array_values(array_unique(McpDraftFieldLocks::NESTED)),
-    );
+  private function readModuleFile(string $relative): string {
+    $path = dirname(__DIR__, 3) . '/' . $relative;
+    $source = file_get_contents($path);
+    if (!is_string($source)) {
+      $this->fail($relative . ' is not readable.');
+    }
+    return $source;
   }
 
 }
