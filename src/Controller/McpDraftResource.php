@@ -24,6 +24,7 @@ use Drupal\jsonapi\JsonApiResource\ResourceObject;
 use Drupal\jsonapi\JsonApiResource\ResourceObjectData;
 use Drupal\jsonapi\ResourceType\ResourceType;
 use Drupal\jsonapi\ResourceResponse;
+use Drupal\mcp_sentinel\Draft\McpDraftFieldLocks;
 use Drupal\mcp_sentinel\Draft\McpDraftHeaders;
 use Drupal\mcp_sentinel\Draft\McpNestedReplacement;
 use Drupal\mcp_sentinel\Draft\McpNestedReplacementPlan;
@@ -119,25 +120,6 @@ final class McpDraftResource extends EntityResource {
    * Top-level meta key that carries component paragraph changes.
    */
   public const COMPONENTS_META_KEY = 'mcp_components';
-
-  /**
-   * Component fields that a draft save must never change.
-   *
-   * Status and language follow the host revision; the parent fields describe
-   * where the paragraph sits, which a component change cannot move.
-   */
-  private const COMPONENT_LOCKED_FIELDS = [
-    'status',
-    'langcode',
-    'default_langcode',
-    'parent_id',
-    'parent_type',
-    'parent_field_name',
-    'behavior_settings',
-    'revision_translation_affected',
-    'revision_default',
-    'created',
-  ];
 
   /**
    * Bookkeeping fields that a translation write must never copy.
@@ -1308,7 +1290,9 @@ final class McpDraftResource extends EntityResource {
       }
       foreach (array_keys($component['attributes']) as $public_name) {
         $name = $resource_type->getInternalName($public_name);
-        if (in_array($name, self::COMPONENT_LOCKED_FIELDS, TRUE) || in_array($name, self::SKIP_FIELD_NAMES, TRUE)) {
+        // Shared component locks (status, parent pointers, language) plus
+        // translation bookkeeping. Nested replacement extends the same base.
+        if (in_array($name, McpDraftFieldLocks::COMPONENT, TRUE) || in_array($name, self::SKIP_FIELD_NAMES, TRUE)) {
           throw new BadRequestHttpException(sprintf('Component field %s cannot be changed in a draft.', $public_name));
         }
         if (!$target->hasField($name)) {
