@@ -48,31 +48,13 @@ final class McpNestedReplacement {
   /**
    * Client attributes that must not be written onto a new paragraph.
    *
+   * Shared component locks plus identity and moderation keys. Nested
+   * replacement creates a new paragraph, so ids, owner, and workflow cannot
+   * come from the client either.
+   *
    * @var list<string>
    */
-  private const LOCKED_FIELDS = [
-    'status',
-    'langcode',
-    'default_langcode',
-    'parent_id',
-    'parent_type',
-    'parent_field_name',
-    'behavior_settings',
-    'revision_translation_affected',
-    'revision_default',
-    'created',
-    'changed',
-    'vid',
-    'nid',
-    'mid',
-    'id',
-    'revision_id',
-    'uuid',
-    'type',
-    'uid',
-    'revision_uid',
-    'moderation_state',
-  ];
+  private const LOCKED_FIELDS = McpDraftFieldLocks::NESTED;
 
   /**
    * Fields copied from the published parent except the child list.
