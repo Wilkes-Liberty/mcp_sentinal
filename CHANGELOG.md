@@ -6,6 +6,23 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.8.2] - 2026-12-10
+
+### Changed
+- Draft component saves and nested paragraph replacement now share one
+  locked-field list. Nested replacement still adds identity and moderation
+  keys on top. Deny paths and payloads are unchanged.
+
+### Tests
+- Webhook SSRF data providers now carry both `@dataProvider` (PHPUnit 9.6 on
+  Drupal 10.6) and `#[DataProvider]` (PHPUnit 11). Six process-isolation classes
+  that already had `#[RunTestsInSeparateProcesses]` now also carry
+  `@runTestsInSeparateProcesses`, so PHPUnit 9.6 isolates them.
+  `McpAuthorizationAuditTest` follows mcp/sdk 0.10 event namespaces
+  (`Mcp\Server\Event`, `Mcp\Server\Server`) and no longer throws
+  `McpAuthorizationDeniedException`, which mcp_server 2.0.0-beta8 removed.
+  Product behavior is unchanged.
+
 ## [3.8.1] - 2026-12-07
 
 ### Removed
