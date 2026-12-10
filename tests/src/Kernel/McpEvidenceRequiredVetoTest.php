@@ -30,6 +30,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * refusal row, because a refusal that vanishes reads as "nothing happened".
  *
  * @group mcp_sentinel
+ *
+ * @runTestsInSeparateProcesses
  */
 #[Group('mcp_sentinel')]
 #[RunTestsInSeparateProcesses]

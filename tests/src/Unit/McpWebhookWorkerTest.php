@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mcp_sentinel\Unit;
 
 use Drupal\mcp_sentinel\Plugin\QueueWorker\McpWebhookWorker;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
@@ -39,6 +40,7 @@ final class McpWebhookWorkerTest extends TestCase {
    * @covers ::ipIsInternal
    * @dataProvider internalIpProvider
    */
+  #[DataProvider('internalIpProvider')]
   public function testInternalIpsBlocked(string $ip): void {
     $this->assertTrue(
       McpWebhookWorker::ipIsInternal($ip),
@@ -52,6 +54,7 @@ final class McpWebhookWorkerTest extends TestCase {
    * @covers ::ipIsInternal
    * @dataProvider publicIpProvider
    */
+  #[DataProvider('publicIpProvider')]
   public function testPublicIpsAllowed(string $ip): void {
     $this->assertFalse(
       McpWebhookWorker::ipIsInternal($ip),
@@ -70,6 +73,7 @@ final class McpWebhookWorkerTest extends TestCase {
    * @covers ::classifyResolvedIps
    * @dataProvider internalIpv6ResolutionProvider
    */
+  #[DataProvider('internalIpv6ResolutionProvider')]
   public function testInternalIpv6ResolutionBlocked(array $ips): void {
     $this->assertNull(
       McpWebhookWorker::classifyResolvedIps($ips),
