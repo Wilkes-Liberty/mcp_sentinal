@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_sentinel_server\Kernel;
 
-use Mcp\Event\ErrorEvent;
 use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\Core\Session\UserSession;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_server\Controller\McpServerController;
-use Drupal\mcp_server\Exception\McpAuthorizationDeniedException;
 use Drupal\mcp_server\Event\McpAuthorizationDeniedEvent;
 use Drupal\Tests\mcp_sentinel\Traits\McpAuditSchemaTestTrait;
-use Mcp\Event\RequestEvent;
 use Mcp\Schema\Request\CallToolRequest;
-use Mcp\Server;
+use Mcp\Server\Event\ErrorEvent;
+use Mcp\Server\Event\RequestEvent;
+use Mcp\Server\Server;
 use Mcp\Server\Session\InMemorySessionStore;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -60,6 +59,11 @@ final class McpAuthorizationAuditTest extends KernelTestBase {
     if (!class_exists(McpAuthorizationDeniedEvent::class)) {
       // McpDeferredAuditAttributionTest covers the logger on every version.
       $this->markTestSkipped('Needs an MCP Server version with the authorization-denied event.');
+    }
+    // mcp/sdk 0.10 moved these off Mcp\Event. Older SDK builds skip rather
+    // than fatal when the listener closures are compiled.
+    if (!class_exists(ErrorEvent::class) || !class_exists(RequestEvent::class)) {
+      $this->markTestSkipped('Needs mcp/sdk 0.10 event classes under Mcp\\Server\\Event.');
     }
     $this->installEntitySchema('user');
     $this->installEntitySchema('consumer');
@@ -155,10 +159,11 @@ final class McpAuthorizationAuditTest extends KernelTestBase {
     $dispatcher->addListener(RequestEvent::class, static function (RequestEvent $event): void {
       $request = $event->getRequest();
       if ($request instanceof CallToolRequest && $request->name === 'denied_fixture') {
-        // Exercise the legacy denial transport only when its event exists.
-        // MCP Server beta6 removes the event; setUp() skips that version.
-        // @phpstan-ignore new.deprecatedClass, method.deprecatedClass
-        throw new McpAuthorizationDeniedException('Private diagnostic must not leak', 403);
+        // Abort the denied member before its handler runs. mcp_server
+        // 2.0.0-beta8 removed McpAuthorizationDeniedException; Protocol
+        // still maps any throw from this listener to JSON-RPC. The
+        // message must not land on the surviving audit row.
+        throw new \RuntimeException('Private diagnostic must not leak');
       }
     });
     $dispatcher->addListener(McpAuthorizationDeniedEvent::class, static function () use ($state): void {
