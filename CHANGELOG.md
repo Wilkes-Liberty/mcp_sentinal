@@ -6,6 +6,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.8.1] - 2026-12-07
+
+### Removed
+- The unused `mcp_sentinel.principal_key` container service and its
+  instance accessors are gone. Compose keys with
+  `McpPrincipalKey::fromClaims()` or `McpPrincipalContext::principalKey()`
+  / `humanKey()`. Fail-closed key rules are unchanged.
+
+### Tests
+- Every test class now carries both `@group` (PHPUnit 9.6 on Drupal 10.6) and `#[Group]` (PHPUnit 11). `--group mcp_sentinel` therefore collects the same suite on both runners, including `McpAuditChainAbsentTest`. GraphQL tests also join `mcp_sentinel_graphql`, and approval tests that previously listed only `mcp_sentinel` also join `mcp_sentinel_approval`. Product behavior is unchanged.
+
 ## [3.8.0] - 2026-11-30
 
 ### Changed
