@@ -32,6 +32,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * install only what they list, so this is the real thing and not a simulation.
  *
  * @group mcp_sentinel
+ *
+ * @runTestsInSeparateProcesses
  */
 #[CoversClass(McpAuditLogger::class)]
 #[Group('mcp_sentinel')]
