@@ -225,11 +225,14 @@ final class McpScheduledPublishGateTest extends KernelTestBase {
     \Drupal::currentUser()->setAccount($account);
     // SCMI's allowed values are cached for the request. Drupal 10.6 keeps
     // them in drupal_static(). Drupal 11.5 moved that cache to the memory
-    // bin and deprecated the procedural reset. Clearing the bin is a no-op
-    // on 10.6. The procedural call stays until that floor is gone.
+    // bin and deprecated the procedural reset. The memory bin is not
+    // registered before 11.5, and asking for it throws. The procedural
+    // call stays until the floor rises above Drupal 10.
     // @phpstan-ignore-next-line (Drupal 10.6 still stores this in drupal_static().)
     drupal_static_reset('options_allowed_values');
-    \Drupal::cache('memory')->delete('options.allowed_values');
+    if (\Drupal::hasService('cache.memory')) {
+      \Drupal::cache('memory')->delete('options.allowed_values');
+    }
     return $account;
   }
 
