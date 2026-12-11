@@ -309,8 +309,7 @@ final class McpDraftLibraryBlockTest extends BrowserTestBase {
   private function request(UserInterface $agent, string $method, string $path): ResponseInterface {
     return $this->getHttpClient()->request($method, $this->buildUrl($path), [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => [
         'Accept' => 'application/vnd.api+json',
       ],
@@ -339,8 +338,7 @@ final class McpDraftLibraryBlockTest extends BrowserTestBase {
     $path = '/jsonapi/' . $entity_type . '/' . $bundle . '/' . $entity->uuid() . '/mcp-draft';
     return $this->getHttpClient()->request('PATCH', $this->buildUrl($path), [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => [
         'Accept' => 'application/vnd.api+json',
         'Content-Type' => 'application/vnd.api+json',

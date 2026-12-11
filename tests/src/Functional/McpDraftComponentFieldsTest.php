@@ -194,8 +194,7 @@ final class McpDraftComponentFieldsTest extends BrowserTestBase {
     // Changing the reference field and its components together is refused.
     $both = $this->getHttpClient()->request('PATCH', $this->buildUrl('/jsonapi/node/page/' . $node->uuid() . '/mcp-draft'), [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => [
         'Accept' => 'application/vnd.api+json',
         'Content-Type' => 'application/vnd.api+json',
@@ -271,8 +270,7 @@ final class McpDraftComponentFieldsTest extends BrowserTestBase {
 
     $response = $this->getHttpClient()->request('PATCH', $this->buildUrl('/jsonapi/node/plain/' . $node->uuid() . '/mcp-draft'), [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => [
         'Accept' => 'application/vnd.api+json',
         'Content-Type' => 'application/vnd.api+json',
@@ -342,8 +340,7 @@ final class McpDraftComponentFieldsTest extends BrowserTestBase {
     $agent = $page['agent'];
     $revise = $this->getHttpClient()->request('POST', $this->buildUrl('/jsonapi/node/page/' . $node->uuid() . '/mcp-draft/translations'), [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => [
         'Accept' => 'application/vnd.api+json',
         'Content-Type' => 'application/vnd.api+json',
@@ -407,8 +404,7 @@ final class McpDraftComponentFieldsTest extends BrowserTestBase {
     $agent = $page['agent'];
     $response = $this->getHttpClient()->request('GET', $this->buildUrl('/jsonapi/node/page/' . $page['node']->uuid() . '/mcp-translations'), [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => ['Accept' => 'application/vnd.api+json'],
     ]);
     $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
@@ -607,8 +603,7 @@ final class McpDraftComponentFieldsTest extends BrowserTestBase {
     }
     return $this->getHttpClient()->request('PATCH', $this->buildUrl('/jsonapi/node/page/' . $node->uuid() . '/mcp-draft'), [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => $headers,
       'json' => $document,
     ]);

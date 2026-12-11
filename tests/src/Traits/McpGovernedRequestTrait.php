@@ -107,6 +107,23 @@ trait McpGovernedRequestTrait {
   }
 
   /**
+   * HTTP basic credentials for an account from drupalCreateUser().
+   *
+   * The plaintext password lives on the test-only passRaw property.
+   * UserInterface does not declare it, and entity property access types
+   * the value as a field list. Guzzle's auth option requires a string.
+   *
+   * @return array{0: string, 1: string}
+   *   Username and the plaintext password.
+   */
+  protected function governedBasicAuth(UserInterface $agent): array {
+    /** @var string $password */
+    // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
+    $password = $agent->passRaw;
+    return [$agent->getAccountName(), $password];
+  }
+
+  /**
    * Ensures a default governed policy profile exists and is configured.
    *
    * Loads the installed 'default' profile (shipped in config/install) and

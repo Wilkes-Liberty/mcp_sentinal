@@ -2357,8 +2357,6 @@ final class McpKillSwitchFreezeHoldTest extends KernelTestBase {
    *
    * @param array $history
    *   Captured requests.
-   *
-   * @param-out array|\ArrayAccess<int, array> $history
    */
   private function worker(array &$history): McpWebhookWorker {
     $stack = HandlerStack::create(new MockHandler([new Response(200, [], 'ok')]));
@@ -2375,8 +2373,6 @@ final class McpKillSwitchFreezeHoldTest extends KernelTestBase {
    *
    * @param array $history
    *   Captured requests.
-   *
-   * @param-out array|\ArrayAccess<int, array> $history
    */
   private function worker500(array &$history): McpWebhookWorker {
     $stack = HandlerStack::create(new MockHandler([new Response(500, [], 'err')]));

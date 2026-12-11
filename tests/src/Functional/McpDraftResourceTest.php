@@ -126,8 +126,7 @@ final class McpDraftResourceTest extends BrowserTestBase {
     $send = function (array $attributes, string $vid, bool $preflight = FALSE, array $relationships = []) use ($agent, $path, $live_vid, $node) {
       $response = $this->getHttpClient()->request('PATCH', $path, [
         'http_errors' => FALSE,
-        // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-        'auth' => [$agent->getAccountName(), $agent->passRaw],
+        'auth' => $this->governedBasicAuth($agent),
         'headers' => [
           'Accept' => 'application/vnd.api+json',
           'Content-Type' => 'application/vnd.api+json',

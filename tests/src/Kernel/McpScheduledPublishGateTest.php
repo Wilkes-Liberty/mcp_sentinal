@@ -223,9 +223,13 @@ final class McpScheduledPublishGateTest extends KernelTestBase {
     }
     $account = $this->createUser([], NULL, FALSE, ['roles' => $roles]);
     \Drupal::currentUser()->setAccount($account);
-    // SCMI's allowed values are statically cached per request; a test that
-    // switches accounts is several requests.
+    // SCMI's allowed values are cached for the request. Drupal 10.6 keeps
+    // them in drupal_static(). Drupal 11.5 moved that cache to the memory
+    // bin and deprecated the procedural reset. Clearing the bin is a no-op
+    // on 10.6. The procedural call stays until that floor is gone.
+    // @phpstan-ignore-next-line (Drupal 10.6 still stores this in drupal_static().)
     drupal_static_reset('options_allowed_values');
+    \Drupal::cache('memory')->delete('options.allowed_values');
     return $account;
   }
 

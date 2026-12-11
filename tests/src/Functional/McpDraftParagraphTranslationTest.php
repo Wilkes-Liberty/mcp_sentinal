@@ -148,8 +148,7 @@ final class McpDraftParagraphTranslationTest extends BrowserTestBase {
     $other->save();
     $retarget = $this->getHttpClient()->request('PATCH', $this->buildUrl('/jsonapi/node/page/' . $node->uuid() . '/mcp-draft'), [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => [
         'Accept' => 'application/vnd.api+json',
         'Content-Type' => 'application/vnd.api+json',
@@ -391,8 +390,7 @@ final class McpDraftParagraphTranslationTest extends BrowserTestBase {
 
     $response = $this->getHttpClient()->request('PATCH', $this->buildUrl('/jsonapi/paragraph/text_block/' . $paragraph->uuid()), [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$fixture['agent']->getAccountName(), $fixture['agent']->passRaw],
+      'auth' => $this->governedBasicAuth($fixture['agent']),
       'headers' => [
         'Accept' => 'application/vnd.api+json',
         'Content-Type' => 'application/vnd.api+json',
@@ -706,8 +704,7 @@ final class McpDraftParagraphTranslationTest extends BrowserTestBase {
   private function nodeTranslationRequest(UserInterface $agent, NodeInterface $node, array $attributes, string $if_match): ResponseInterface {
     return $this->getHttpClient()->request('POST', $this->buildUrl('/jsonapi/node/page/' . $node->uuid() . '/mcp-draft/translations'), [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => [
         'Accept' => 'application/vnd.api+json',
         'Content-Type' => 'application/vnd.api+json',
@@ -768,8 +765,7 @@ final class McpDraftParagraphTranslationTest extends BrowserTestBase {
     }
     $options = [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => $headers,
     ];
     if ($method !== 'GET') {

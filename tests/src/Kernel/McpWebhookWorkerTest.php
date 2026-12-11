@@ -88,8 +88,6 @@ final class McpWebhookWorkerTest extends KernelTestBase {
    *
    * @return \Drupal\mcp_sentinel\Plugin\QueueWorker\McpWebhookWorker
    *   The worker plugin.
-   *
-   * @param-out array|\ArrayAccess<int, array> $history
    */
   private function buildWorker(array $responses, array &$history): McpWebhookWorker {
     $stack = HandlerStack::create(new MockHandler($responses));

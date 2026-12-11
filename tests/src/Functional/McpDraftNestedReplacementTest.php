@@ -815,8 +815,7 @@ final class McpDraftNestedReplacementTest extends BrowserTestBase {
   private function request(UserInterface $agent, string $method, string $path): ResponseInterface {
     return $this->getHttpClient()->request($method, $this->buildUrl($path), [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => [
         'Accept' => 'application/vnd.api+json',
       ],
@@ -857,8 +856,7 @@ final class McpDraftNestedReplacementTest extends BrowserTestBase {
     }
     return $this->getHttpClient()->request('PATCH', $this->buildUrl('/jsonapi/node/page/' . $node->uuid() . '/mcp-draft'), [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => [
         'Accept' => 'application/vnd.api+json',
         'Content-Type' => 'application/vnd.api+json',
