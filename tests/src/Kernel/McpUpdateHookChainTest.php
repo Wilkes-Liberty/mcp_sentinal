@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_sentinel\Kernel;
 
+use Drupal\Core\Flood\DatabaseBackend;
 use Drupal\Core\Utility\UpdateException;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_sentinel\Entity\McpPolicyProfile;
@@ -792,7 +793,16 @@ final class McpUpdateHookChainTest extends KernelTestBase {
     mcp_sentinel_update_10023($sandbox);
     $this->assertSame(1, $sandbox['#finished']);
 
-    $this->installSchema('system', ['flood']);
+    $database = $this->container->get('database');
+    // Flood is owned by DatabaseBackend, not hook_schema(), so
+    // installSchema('system', ['flood']) cannot create the table.
+    $backend = new DatabaseBackend(
+      $database,
+      $this->container->get('request_stack'),
+      $this->container->get('datetime.time'),
+    );
+    $short = 'mcp_sentinel.profile.default.1';
+    $backend->register($short, 60, '7');
     // PostgreSQL never stored names over 64 bytes; SQLite did. Widen so the
     // legacy row can exist in this fixture the way a permissive backend did.
     $schema->changeField('flood', 'event', 'event', [
@@ -800,11 +810,9 @@ final class McpUpdateHookChainTest extends KernelTestBase {
       'length' => 255,
       'not null' => TRUE,
     ]);
-    $database = $this->container->get('database');
     $legacy = 'mcp_sentinel.profile.' . str_repeat('p', 64) . '.7.long_tool';
-    $short = 'mcp_sentinel.profile.default.1';
     $unrelated = 'unrelated.event';
-    foreach ([$legacy, $short, $unrelated] as $event) {
+    foreach ([$legacy, $unrelated] as $event) {
       $database->insert('flood')->fields([
         'event' => $event,
         'identifier' => '7',
