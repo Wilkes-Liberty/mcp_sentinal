@@ -117,10 +117,16 @@ trait McpGovernedRequestTrait {
    *   Username and the plaintext password.
    */
   protected function governedBasicAuth(UserInterface $agent): array {
+    $name = $agent->getAccountName();
     /** @var string $password */
     // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
     $password = $agent->passRaw;
-    return [$agent->getAccountName(), $password];
+    if (!is_string($name) || $name === '' || $password === '') {
+      throw new \RuntimeException(
+        'Governed test account is missing HTTP basic credentials.',
+      );
+    }
+    return [$name, $password];
   }
 
   /**
