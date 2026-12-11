@@ -287,7 +287,18 @@ final class McpPaladinIntrospection {
   /**
    * Guzzle options. The token is the form body, never a log field.
    *
-   * @return array<string, mixed>
+   * A plain array<string, mixed> is not a Client::request() options
+   * array: PHPStan then treats every optional Guzzle key as mixed.
+   *
+   * @return array{
+   *   http_errors: false,
+   *   timeout: int,
+   *   connect_timeout: int,
+   *   allow_redirects: bool,
+   *   form_params: array{token: string},
+   *   auth: array{0: string, 1: string},
+   *   headers: array{Accept: 'application/json'},
+   * }
    *   Request options.
    */
   private function requestOptions(string $token, string $clientId, string $clientSecret): array {
