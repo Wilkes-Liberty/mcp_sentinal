@@ -298,7 +298,7 @@ final class McpPaladinIntrospection {
    *   form_params: array{token: string},
    *   auth: array{0: string, 1: string},
    *   headers: array{Accept: 'application/json'},
-   * }
+   *   }
    *   Request options.
    */
   private function requestOptions(string $token, string $clientId, string $clientSecret): array {
