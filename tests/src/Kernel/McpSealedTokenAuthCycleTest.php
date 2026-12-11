@@ -330,7 +330,9 @@ final class McpSealedTokenAuthCycleTest extends KernelTestBase {
     string $factoryMethod,
     int $argumentCount,
   ): void {
-    $definition = $this->container->getDefinition($serviceId);
+    $container = $this->container;
+    assert($container instanceof ContainerBuilder);
+    $definition = $container->getDefinition($serviceId);
     $factory = $definition->getFactory();
     if (is_string($factory)) {
       $this->assertStringContainsString(

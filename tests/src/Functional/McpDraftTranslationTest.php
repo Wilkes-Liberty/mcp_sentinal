@@ -127,8 +127,7 @@ final class McpDraftTranslationTest extends BrowserTestBase {
 
     $inventory = $this->getHttpClient()->request('GET', $path_inventory, [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => ['Accept' => 'application/vnd.api+json'],
     ]);
     $this->assertSame(200, $inventory->getStatusCode(), (string) $inventory->getBody());
@@ -149,8 +148,7 @@ final class McpDraftTranslationTest extends BrowserTestBase {
 
     $read = $this->getHttpClient()->request('GET', $path_draft, [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => [
         'Accept' => 'application/vnd.api+json',
         'If-Match' => '"' . $live_vid . ':' . $second_vid . '"',
@@ -469,8 +467,7 @@ final class McpDraftTranslationTest extends BrowserTestBase {
 
     $inventory = $this->getHttpClient()->request('GET', $path_inventory, [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => ['Accept' => 'application/vnd.api+json'],
     ]);
     $this->assertSame(200, $inventory->getStatusCode(), (string) $inventory->getBody());
@@ -1037,8 +1034,7 @@ final class McpDraftTranslationTest extends BrowserTestBase {
   private function inventoryMeta(string $path_inventory, UserInterface $agent): array {
     $inventory = $this->getHttpClient()->request('GET', $path_inventory, [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => ['Accept' => 'application/vnd.api+json'],
     ]);
     $this->assertSame(200, $inventory->getStatusCode(), (string) $inventory->getBody());
@@ -1142,8 +1138,7 @@ final class McpDraftTranslationTest extends BrowserTestBase {
     }
     $response = $this->getHttpClient()->request($method, $path, [
       'http_errors' => FALSE,
-      // @phpstan-ignore-next-line (drupalCreateUser sets this test-only property.)
-      'auth' => [$agent->getAccountName(), $agent->passRaw],
+      'auth' => $this->governedBasicAuth($agent),
       'headers' => $headers,
       'json' => ['data' => $data],
     ]);

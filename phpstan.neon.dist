@@ -119,6 +119,22 @@ parameters:
         - modules/*/*.module
         - tests/modules/mcp_sentinel_rogue_auth/src/StubOwningTestModuleHandler.php
         - tests/modules/mcp_sentinel_rogue_auth/src/LyingTestModulePathHandler.php
+    # Guzzle Middleware::history() writes array|ArrayAccess back through
+    # its by-ref container. These helpers keep a plain array for callers.
+    # PHPStan 2.4 reports that write as parameterByRef.type.
+    -
+      identifier: parameterByRef.type
+      message: "#Parameter &\\$history by-ref type#"
+      paths:
+        - tests/src/Kernel/McpWebhookWorkerTest.php
+        - tests/src/Kernel/McpKillSwitchFreezeHoldTest.php
+    # drupal_static_reset() is deprecated in Drupal 11.5. Drupal 10.6 still
+    # stores options allowed values there, so the call stays beside the
+    # memory-bin delete. Reassess when the floor rises above Drupal 10.
+    -
+      identifier: function.deprecated
+      message: '#drupal_static_reset#'
+      path: tests/src/Kernel/McpScheduledPublishGateTest.php
     # MCP Server's authorization-denied event is not in an MCP Server release
     # yet. Until it is, the subscriber is never called and the stream test
     # skips. Remove this when the supported MCP Server ships the event.

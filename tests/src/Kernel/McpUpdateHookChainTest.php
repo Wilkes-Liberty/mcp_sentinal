@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mcp_sentinel\Kernel;
 
+use Drupal\Core\Flood\DatabaseBackend;
 use Drupal\Core\Utility\UpdateException;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mcp_sentinel\Entity\McpPolicyProfile;
+use Drupal\mcp_sentinel\Service\McpFloodKey;
 use Drupal\mcp_sentinel\Service\McpKillSwitch;
 use Drupal\mcp_sentinel\Service\McpOperatorBindingUidSchema;
 use Drupal\mcp_sentinel\Value\McpOperatorIdentity;
@@ -15,11 +17,12 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * Kernel tests for the mcp_sentinel update hook chain (10001–10010).
+ * Kernel tests for the mcp_sentinel update hook chain (10001–10023).
  *
- * Covers gap G13: verifies that each update hook (10001–10010) applies without
+ * Covers gap G13: verifies that each update hook (10001–10023) applies without
  * exception, produces the expected schema or config end-state, and that the
- * audit chain is still intact after all hooks have run.
+ * audit chain is still intact after all hooks have run. Dedicated cases after
+ * 10012 pin the profile-default backfills PHPUnit used to skip.
  *
  * Approach: each hook is called directly on an environment that simulates a
  * pre-upgrade state (config keys absent, columns missing, etc.). This is the
@@ -491,11 +494,374 @@ final class McpUpdateHookChainTest extends KernelTestBase {
   }
 
   /**
-   * The full chain 10001–10012 applies without exception.
+   * Update 10011 backfills config-governance and publish-gate fields.
+   *
+   * An upgrade must turn the gates on at the safe defaults without handing an
+   * existing profile a relaxation it already opted into.
+   */
+  public function testUpdate10011AddsConfigGovernanceAndPublishGate(): void {
+    $this->stripProfileKeys('default', [
+      'allow_config_read',
+      'allow_config_write',
+      'denied_config_types',
+      'deny_publish',
+      'max_moderation_state',
+    ]);
+    // Operator-set values must survive: the hook only fills NULL keys.
+    McpPolicyProfile::create([
+      'id' => 'config_writer',
+      'label' => 'Config writer',
+      'allow_config_read' => TRUE,
+      'allow_config_write' => TRUE,
+      'denied_config_types' => ['user.role'],
+      'deny_publish' => FALSE,
+      'max_moderation_state' => 'published',
+    ])->save();
+
+    $message = mcp_sentinel_update_10011();
+    $this->assertStringContainsString('allow_config_', $message);
+    $this->assertStringContainsString('deny_publish', $message);
+
+    $this->container->get('config.factory')->reset();
+    $default = $this->config('mcp_sentinel.mcp_policy_profile.default');
+    $this->assertFalse($default->get('allow_config_read'));
+    $this->assertFalse($default->get('allow_config_write'));
+    $this->assertSame([], $default->get('denied_config_types'));
+    $this->assertTrue($default->get('deny_publish'));
+    $this->assertSame('', $default->get('max_moderation_state'));
+    $writer = $this->config('mcp_sentinel.mcp_policy_profile.config_writer');
+    $this->assertTrue($writer->get('allow_config_read'));
+    $this->assertTrue($writer->get('allow_config_write'));
+    $this->assertSame(['user.role'], $writer->get('denied_config_types'));
+    $this->assertFalse($writer->get('deny_publish'));
+    $this->assertSame('published', $writer->get('max_moderation_state'));
+
+    mcp_sentinel_update_10011();
+    $this->container->get('config.factory')->reset();
+    $writerAgain = $this->config('mcp_sentinel.mcp_policy_profile.config_writer');
+    $this->assertTrue($writerAgain->get('allow_config_read'));
+    $this->assertFalse($writerAgain->get('deny_publish'));
+  }
+
+  /**
+   * Update 10013 backfills the open-redirect guard, on.
+   */
+  public function testUpdate10013AddsOpenRedirectGuard(): void {
+    $this->stripProfileKeys('default', [
+      'deny_external_redirects',
+      'allowed_redirect_hosts',
+    ]);
+    McpPolicyProfile::create([
+      'id' => 'redirects',
+      'label' => 'Redirects',
+      'deny_external_redirects' => FALSE,
+      'allowed_redirect_hosts' => ['trusted.example'],
+    ])->save();
+
+    $message = mcp_sentinel_update_10013();
+    $this->assertStringContainsString('deny_external_redirects', $message);
+
+    $this->container->get('config.factory')->reset();
+    $default = $this->config('mcp_sentinel.mcp_policy_profile.default');
+    $this->assertTrue($default->get('deny_external_redirects'));
+    $this->assertSame([], $default->get('allowed_redirect_hosts'));
+    $redirects = $this->config('mcp_sentinel.mcp_policy_profile.redirects');
+    $this->assertFalse($redirects->get('deny_external_redirects'));
+    $this->assertSame(['trusted.example'], $redirects->get('allowed_redirect_hosts'));
+
+    mcp_sentinel_update_10013();
+    $this->container->get('config.factory')->reset();
+    $this->assertFalse(
+      $this->config('mcp_sentinel.mcp_policy_profile.redirects')->get('deny_external_redirects'),
+    );
+  }
+
+  /**
+   * Update 10014 backfills allow_raw_sql, off.
+   *
+   * An upgrade must never hand an existing profile raw SQL it never asked for.
+   */
+  public function testUpdate10014AddsAllowRawSqlOff(): void {
+    $this->stripProfileKeys('default', ['allow_raw_sql']);
+    McpPolicyProfile::create([
+      'id' => 'sql',
+      'label' => 'SQL',
+      'allow_raw_sql' => TRUE,
+    ])->save();
+
+    $message = mcp_sentinel_update_10014();
+    $this->assertStringContainsString('allow_raw_sql', $message);
+    $this->assertStringContainsString('1 policy profile', $message);
+
+    $this->container->get('config.factory')->reset();
+    $this->assertFalse(
+      $this->config('mcp_sentinel.mcp_policy_profile.default')->get('allow_raw_sql'),
+    );
+    $this->assertTrue(
+      $this->config('mcp_sentinel.mcp_policy_profile.sql')->get('allow_raw_sql'),
+    );
+
+    $again = mcp_sentinel_update_10014();
+    $this->assertStringContainsString('0 policy profile', $again);
+    $this->container->get('config.factory')->reset();
+    $this->assertTrue(
+      $this->config('mcp_sentinel.mcp_policy_profile.sql')->get('allow_raw_sql'),
+    );
+  }
+
+  /**
+   * Update 10015 writes the shipped forbidden-permission list.
+   *
+   * The list is stored in config on purpose: an assertion nobody can see is
+   * one nobody reviews. Operator edits must not be replaced on a second run.
+   */
+  public function testUpdate10015AddsForbiddenRolePermissions(): void {
+    $this->stripProfileKeys('default', [
+      'forbidden_role_permissions',
+      'acknowledged_role_permissions',
+    ]);
+    McpPolicyProfile::create([
+      'id' => 'narrow',
+      'label' => 'Narrow',
+      'forbidden_role_permissions' => ['administer users'],
+      'acknowledged_role_permissions' => ['mcp_api:administer site configuration'],
+    ])->save();
+
+    $message = mcp_sentinel_update_10015();
+    $this->assertStringContainsString('permission assertions', $message);
+
+    $this->container->get('config.factory')->reset();
+    $default = $this->config('mcp_sentinel.mcp_policy_profile.default');
+    $this->assertSame(
+      McpPolicyProfile::DEFAULT_FORBIDDEN_ROLE_PERMISSIONS,
+      $default->get('forbidden_role_permissions'),
+    );
+    $this->assertSame([], $default->get('acknowledged_role_permissions'));
+    $narrow = $this->config('mcp_sentinel.mcp_policy_profile.narrow');
+    $this->assertSame(['administer users'], $narrow->get('forbidden_role_permissions'));
+    $this->assertSame(
+      ['mcp_api:administer site configuration'],
+      $narrow->get('acknowledged_role_permissions'),
+    );
+
+    mcp_sentinel_update_10015();
+    $this->container->get('config.factory')->reset();
+    $this->assertSame(
+      ['administer users'],
+      $this->config('mcp_sentinel.mcp_policy_profile.narrow')->get('forbidden_role_permissions'),
+    );
+  }
+
+  /**
+   * Update 10016 copies legacy audit rows verbatim and moves the signing key.
+   *
+   * Re-chaining would silently repair a broken chain, so the hashes must land
+   * unchanged. The leftover mcp_sentinel.settings keys are silent no-ops after
+   * this move; 10018 exists for sites that ran 10016 before the clear step.
+   */
+  public function testUpdate10016MigratesLegacyAuditRowsVerbatim(): void {
+    $this->createLegacyAuditTable();
+    mcp_sentinel_update_10003();
+    $prev = str_repeat('a', 64);
+    $rowHash = str_repeat('b', 64);
+    $this->container->get('database')->insert('mcp_sentinel_audit_log')->fields([
+      'timestamp' => 1,
+      'uid' => 0,
+      'operation' => 'entity_save',
+      'entity_type' => 'node',
+      'bundle' => 'article',
+      'entity_id' => 'legacy-10016',
+      'entity_label' => 'Legacy',
+      'ip_address' => '127.0.0.1',
+      'user_agent' => 'upgrade-test',
+      'metadata' => '{}',
+      'prev_hash' => $prev,
+      'row_hash' => $rowHash,
+    ])->execute();
+    // Schema no longer admits these keys; storage still holds them on a site
+    // that has not yet run 10016.
+    $storage = $this->container->get('config.storage');
+    $data = $storage->read('mcp_sentinel.settings') ?: [];
+    $data['audit_hash_key'] = 'legacy_hash_key';
+    $data['audit_encryption_profile'] = 'legacy_profile';
+    $data['siem_enabled'] = TRUE;
+    $storage->write('mcp_sentinel.settings', $data);
+    $this->container->get('config.factory')->reset();
+
+    // One row is under the 200-row batch size, so a single call finishes.
+    $sandbox = [];
+    $message = mcp_sentinel_update_10016($sandbox);
+    $this->assertSame(1, $sandbox['#finished']);
+    $this->assertStringContainsString('Migrated 1 audit entries', $message);
+
+    $copied = $this->container->get('database')
+      ->select('audit_chain_log', 'l')
+      ->fields('l', [
+        'channel',
+        'prev_hash',
+        'row_hash',
+        'operation',
+        'entity_id',
+        'metadata',
+      ])
+      ->condition('entity_id', 'legacy-10016')
+      ->execute()
+      ->fetchAssoc();
+    $this->assertIsArray($copied);
+    $this->assertSame('', $copied['channel']);
+    $this->assertSame($prev, $copied['prev_hash']);
+    $this->assertSame($rowHash, $copied['row_hash']);
+    $this->assertSame('entity_save', $copied['operation']);
+    $this->assertSame('{}', $copied['metadata']);
+    $this->container->get('config.factory')->reset();
+    $chain = $this->config('audit_chain.settings');
+    $this->assertSame('legacy_hash_key', $chain->get('hash_key'));
+    $this->assertSame('legacy_profile', $chain->get('encryption_profile'));
+    $this->assertTrue((bool) $chain->get('stream_enabled'));
+    $settings = $this->config('mcp_sentinel.settings');
+    $this->assertNull($settings->get('audit_hash_key'));
+    $this->assertNull($settings->get('audit_encryption_profile'));
+    $this->assertNull($settings->get('siem_enabled'));
+    $this->assertTrue($this->container->get('database')->schema()
+      ->tableExists('mcp_sentinel_audit_log'));
+  }
+
+  /**
+   * Update 10017 is a no-op when audit_chain is already enabled.
+   *
+   * The missing-module path is the 2.0.0 upgrade landing; 10016 installs the
+   * module itself when a legacy table is present, and McpAuditChainAbsentTest
+   * pins that order. Kernel tests here list audit_chain, so this case is the
+   * already-healed site.
+   */
+  public function testUpdate10017IsIdempotentWhenAuditChainEnabled(): void {
+    $handler = $this->container->get('module_handler');
+    $this->assertTrue($handler->moduleExists('audit_chain'));
+    $message = mcp_sentinel_update_10017();
+    $this->assertSame('The audit_chain module is already enabled.', $message);
+    $again = mcp_sentinel_update_10017();
+    $this->assertSame('The audit_chain module is already enabled.', $again);
+    $this->assertTrue($handler->moduleExists('audit_chain'));
+  }
+
+  /**
+   * Update 10020 backfills evidence_required_actions, empty.
+   *
+   * Empty on purpose: an upgrade must not opt an existing profile into the
+   * evidence-required veto it never asked for.
+   */
+  public function testUpdate10020AddsEmptyEvidenceRequiredActions(): void {
+    $this->stripProfileKeys('default', ['evidence_required_actions']);
+    McpPolicyProfile::create([
+      'id' => 'evidence',
+      'label' => 'Evidence',
+      'evidence_required_actions' => ['entity_write'],
+    ])->save();
+
+    $message = mcp_sentinel_update_10020();
+    $this->assertStringContainsString('evidence_required_actions', $message);
+    $this->assertStringContainsString('1 policy profile', $message);
+
+    $this->container->get('config.factory')->reset();
+    $this->assertSame(
+      [],
+      $this->config('mcp_sentinel.mcp_policy_profile.default')->get('evidence_required_actions'),
+    );
+    $this->assertSame(
+      ['entity_write'],
+      $this->config('mcp_sentinel.mcp_policy_profile.evidence')->get('evidence_required_actions'),
+    );
+
+    $again = mcp_sentinel_update_10020();
+    $this->assertStringContainsString('0 policy profile', $again);
+  }
+
+  /**
+   * Update 10023 rewrites overlong flood keys and leaves short ones alone.
+   *
+   * Quota must survive: identifiers, timestamps, and expiration stay put.
+   * Missing flood table is a finished no-op (fresh kernel sites have none).
+   * The 501-row batch split lives in McpRateLimiterTest; this case is the
+   * upgrade-hook contract.
+   */
+  public function testUpdate10023RewritesOversizedFloodKeys(): void {
+    $schema = $this->container->get('database')->schema();
+    if ($schema->tableExists('flood')) {
+      $schema->dropTable('flood');
+    }
+    $sandbox = [];
+    mcp_sentinel_update_10023($sandbox);
+    $this->assertSame(1, $sandbox['#finished']);
+
+    $database = $this->container->get('database');
+    // Flood is owned by DatabaseBackend, not hook_schema(), so
+    // installSchema('system', ['flood']) cannot create the table.
+    $backend = new DatabaseBackend(
+      $database,
+      $this->container->get('request_stack'),
+      $this->container->get('datetime.time'),
+    );
+    $short = 'mcp_sentinel.profile.default.1';
+    $backend->register($short, 60, '7');
+    // PostgreSQL never stored names over 64 bytes; SQLite did. Widen so the
+    // legacy row can exist in this fixture the way a permissive backend did.
+    $schema->changeField('flood', 'event', 'event', [
+      'type' => 'varchar_ascii',
+      'length' => 255,
+      'not null' => TRUE,
+    ]);
+    $legacy = 'mcp_sentinel.profile.' . str_repeat('p', 64) . '.7.long_tool';
+    $unrelated = 'unrelated.event';
+    foreach ([$legacy, $unrelated] as $event) {
+      $database->insert('flood')->fields([
+        'event' => $event,
+        'identifier' => '7',
+        'timestamp' => 1,
+        'expiration' => 999999999,
+      ])->execute();
+    }
+
+    $sandbox = [];
+    mcp_sentinel_update_10023($sandbox);
+    $this->assertSame(1, $sandbox['#finished']);
+    $events = $database->select('flood', 'f')
+      ->fields('f', ['event'])
+      ->orderBy('event')
+      ->execute()
+      ->fetchCol();
+    $this->assertContains(McpFloodKey::normalize($legacy), $events);
+    $this->assertNotContains($legacy, $events);
+    $this->assertContains($short, $events);
+    $this->assertContains($unrelated, $events);
+    $normalized = $database->select('flood', 'f')
+      ->fields('f', ['identifier', 'timestamp', 'expiration'])
+      ->condition('event', McpFloodKey::normalize($legacy))
+      ->execute()
+      ->fetchAssoc();
+    $this->assertIsArray($normalized);
+    $this->assertSame('7', (string) $normalized['identifier']);
+    $this->assertSame('1', (string) $normalized['timestamp']);
+    $this->assertSame('999999999', (string) $normalized['expiration']);
+
+    $sandbox = [];
+    mcp_sentinel_update_10023($sandbox);
+    $this->assertSame(1, $sandbox['#finished']);
+    $again = $database->select('flood', 'f')
+      ->fields('f', ['event'])
+      ->orderBy('event')
+      ->execute()
+      ->fetchCol();
+    $this->assertSame($events, $again);
+  }
+
+  /**
+   * The full chain 10001–10023 applies without exception.
    *
    * Runs all update hooks in sequence on a minimal config state that resembles
    * a freshly-installed (but not yet updated) site. Verifies no exception and
-   * that the audit chain is intact after all hooks have run.
+   * that the audit chain is intact after all hooks have run. 10016 runs against
+   * the empty legacy table createLegacyAuditTable() built for 10003; row copy
+   * is covered by testUpdate10016MigratesLegacyAuditRowsVerbatim().
    */
   public function testFullUpdateChainAppliesWithoutException(): void {
     // Simulate a pre-Phase-1 config state by clearing all optional keys.
@@ -557,6 +923,23 @@ final class McpUpdateHookChainTest extends KernelTestBase {
     mcp_sentinel_update_10010();
     mcp_sentinel_update_10011();
     mcp_sentinel_update_10012();
+    mcp_sentinel_update_10013();
+    mcp_sentinel_update_10014();
+    mcp_sentinel_update_10015();
+    // Empty legacy table: 10016 copies settings and finishes in one pass.
+    $sandbox16 = [];
+    mcp_sentinel_update_10016($sandbox16);
+    $this->assertSame(1, $sandbox16['#finished']);
+    mcp_sentinel_update_10017();
+    mcp_sentinel_update_10018();
+    mcp_sentinel_update_10019();
+    mcp_sentinel_update_10020();
+    mcp_sentinel_update_10021();
+    mcp_sentinel_update_10022();
+    // No flood table in this fixture; the hook must finish, not throw.
+    $sandbox23 = [];
+    mcp_sentinel_update_10023($sandbox23);
+    $this->assertSame(1, $sandbox23['#finished']);
 
     // Post-chain assertions.
     // 1. The delivery table must exist.
@@ -584,6 +967,27 @@ final class McpUpdateHookChainTest extends KernelTestBase {
       'Full update chain: the default profile must exist.');
     $this->assertIsArray($profile->getAllowedIps(),
       'Full update chain: allowed_ips must be an array on the default profile.');
+    $this->container->get('config.factory')->reset();
+    $default = $this->config('mcp_sentinel.mcp_policy_profile.default');
+    $this->assertFalse($default->get('allow_config_read'),
+      'Full update chain: allow_config_read must default off.');
+    $this->assertFalse($default->get('allow_config_write'),
+      'Full update chain: allow_config_write must default off.');
+    $this->assertSame([], $default->get('denied_config_types'),
+      'Full update chain: denied_config_types must default empty.');
+    $this->assertTrue($default->get('deny_publish'),
+      'Full update chain: deny_publish must default on.');
+    $this->assertTrue($default->get('deny_external_redirects'),
+      'Full update chain: deny_external_redirects must default on.');
+    $this->assertFalse($default->get('allow_raw_sql'),
+      'Full update chain: allow_raw_sql must default off.');
+    $this->assertSame(
+      McpPolicyProfile::DEFAULT_FORBIDDEN_ROLE_PERMISSIONS,
+      $default->get('forbidden_role_permissions'),
+      'Full update chain: forbidden_role_permissions must be the shipped list.',
+    );
+    $this->assertSame([], $default->get('evidence_required_actions'),
+      'Full update chain: evidence_required_actions must default empty.');
 
     // 4. Write audit entries and verify the chain is intact.
     $logger = $this->container->get('mcp_sentinel.audit_logger');
@@ -1435,6 +1839,30 @@ final class McpUpdateHookChainTest extends KernelTestBase {
     if ($schema->tableExists($kill) && $schema->fieldExists($kill, 'escalated_at')) {
       $schema->dropField($kill, 'escalated_at');
     }
+  }
+
+  /**
+   * Removes keys from a policy profile so a hook sees a pre-upgrade row.
+   *
+   * Config entity save fills current defaults. The upgrade path is the
+   * missing-key case, so this writes storage the way an old export still
+   * looks after schema grew.
+   *
+   * @param string $profileId
+   *   The policy profile id.
+   * @param list<string> $keys
+   *   Keys to strip from active config.
+   */
+  private function stripProfileKeys(string $profileId, array $keys): void {
+    $name = 'mcp_sentinel.mcp_policy_profile.' . $profileId;
+    $storage = $this->container->get('config.storage');
+    $data = $storage->read($name);
+    $this->assertIsArray($data, "Profile {$profileId} must exist in active config.");
+    foreach ($keys as $key) {
+      unset($data[$key]);
+    }
+    $storage->write($name, $data);
+    $this->container->get('config.factory')->reset($name);
   }
 
   /**
