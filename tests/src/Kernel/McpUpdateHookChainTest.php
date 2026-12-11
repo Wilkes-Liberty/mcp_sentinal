@@ -687,11 +687,10 @@ final class McpUpdateHookChainTest extends KernelTestBase {
     $storage->write('mcp_sentinel.settings', $data);
     $this->container->get('config.factory')->reset();
 
+    // One row is under the 200-row batch size, so a single call finishes.
     $sandbox = [];
-    $message = '';
-    do {
-      $message = mcp_sentinel_update_10016($sandbox);
-    } while (($sandbox['#finished'] ?? 0) < 1);
+    $message = mcp_sentinel_update_10016($sandbox);
+    $this->assertSame(1, $sandbox['#finished']);
     $this->assertStringContainsString('Migrated 1 audit entries', $message);
 
     $copied = $this->container->get('database')
